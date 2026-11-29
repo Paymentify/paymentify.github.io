@@ -36,11 +36,11 @@ if (!configured) {
 
   async function push(s, u) {
     s.uid = u.uid; if (!s.updatedAt) s.updatedAt = Date.now(); PM.persist();
-    const data = JSON.parse(JSON.stringify({ balances: s.balances, limit: s.limit, payments: s.payments, updatedAt: s.updatedAt }));
+    const data = JSON.parse(JSON.stringify({ balances: s.balances, cards: s.cards, payments: s.payments, updatedAt: s.updatedAt }));
     await setDoc(doc(db, 'users', u.uid), data);
   }
   function apply(cloud, u) {
-    PM.apply({ balances: cloud.balances, limit: cloud.limit, payments: cloud.payments || [], updatedAt: cloud.updatedAt || 0, uid: u.uid });
+    PM.apply({ balances: cloud.balances, cards: cloud.cards, limit: cloud.limit, payments: cloud.payments || [], updatedAt: cloud.updatedAt || 0, uid: u.uid });
   }
   function conflict(local, cloud, u) {
     prompting = true;
