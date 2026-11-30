@@ -63,7 +63,7 @@ nav a.on{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
 .sheet .msg{font-size:17px;margin:0}.row{display:flex;gap:10px;margin-top:18px}.row .primary{margin:0;flex:1}
 .ghost{flex:1;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;font-weight:600;padding:14px;border-radius:14px;cursor:pointer}
 .item[data-id]{cursor:pointer}
-.hh{display:flex;justify-content:space-between;align-items:center}
+.hh{display:flex;justify-content:space-between;align-items:center}.hh .sec{margin:24px 0 10px}.hh .mnav{margin-top:14px}.mnav button:disabled{opacity:.3;cursor:default}
 .login{position:fixed;inset:0;background:#000;z-index:40;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}.login.hide{display:none}.lbox{max-width:360px;width:100%}
 .gbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid #d1d5db;background:#fff;color:#111827;font:inherit;font-weight:600;padding:13px;border-radius:14px;cursor:pointer;box-shadow:0 2px 8px rgba(17,24,39,.08)}.gbtn b{color:#4285f4;font-size:20px}.chev{color:var(--muted);font-size:24px;line-height:1}.del{color:var(--danger);display:block;width:100%;text-align:center;margin-top:14px}
 .wm{background:linear-gradient(90deg,#7c6bff,#22c1f0);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:28px}
@@ -113,7 +113,7 @@ nav{z-index:10}nav .in{grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:en
     <div id="charts">
       <h3 class="sec">Spent by mode</h3><div class="chips" id="modes"></div>
       <h3 class="sec">Categories</h3><div class="panel donut" id="cats"></div>
-      <h3 class="sec">This week</h3><div class="panel bars" id="days"></div>
+      <div class="hh"><h3 class="sec" id="wkLbl">This week</h3><div class="mnav"><button id="wPrev" type="button" aria-label="Previous week">‹</button><button id="wNext" type="button" aria-label="Next week">›</button></div></div><div class="panel bars" id="days"></div>
     </div>
     <div class="dlg" id="npDlg"><div class="sheet"><h2 style="margin:0 0 6px">New payment</h2><div>
       <div class="seg" role="tablist">
@@ -138,7 +138,7 @@ nav{z-index:10}nav .in{grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:en
   <section id="insights" class="hide">
     <div class="stats" id="stats"></div>
     <h3 class="sec">Last 6 months</h3><div class="panel bars" id="trend"></div>
-    <h3 class="sec">Biggest expenses</h3><div id="top"></div>
+    <div class="hh"><h3 class="sec">Biggest expenses</h3><button class="link" id="topTgl" type="button">Show top 10</button></div><div id="top"></div>
   </section>
 
   <section id="history" class="hide">
@@ -216,7 +216,7 @@ nav{z-index:10}nav .in{grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:en
   function today(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove('on')},1800);}
 
-  var openCard=null,hideBal=false;try{hideBal=localStorage.getItem('pm-hide')==='1';}catch(e){}
+  var openCard=null,hideBal=false,wk=0,topN=5;try{hideBal=localStorage.getItem('pm-hide')==='1';}catch(e){}
   function renderBal(){
     state.cards.forEach(function(c){if(c.balance>c.limit){c.balance=c.limit;save();}});
     $('vUpi').innerHTML=mask(inr(state.balances.upi));
@@ -620,7 +620,7 @@ nav{z-index:10}nav .in{grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:en
     var bars=[],bmx=1;
     for(var k=5;k>=0;k--){var bd=new Date(y,m-1-k,1),bk=bd.getFullYear()+'-'+('0'+(bd.getMonth()+1)).slice(-2),bs=spent(bk);bars.push({l:bd.toLocaleDateString('en-IN',{month:'short'}),s:bs,cur:bk===vm});if(bs>bmx)bmx=bs;}
     $('trend').innerHTML=bars.map(function(b){return '<div class="bc"><span class="bv">'+(b.s?Math.round(b.s):'')+'</span><div class="bar" style="height:'+Math.round(b.s/bmx*90)+'px'+(b.cur?'':';opacity:.45')+'"></div><span class="bl">'+b.l+'</span></div>';}).join('');
-    $('top').innerHTML=big.length?big.slice(0,5).map(function(p){return '<div class="item"><div class="av '+p.mode+'">'+esc(p.name.charAt(0).toUpperCase())+'</div><div class="t"><div class="n">'+esc(p.name)+'</div><div class="m">'+(p.cat?esc(p.cat)+' \u00b7 ':'')+new Date(p.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'})+'</div></div><div class="a">\u2212'+inr(p.amount)+'</div></div>';}).join(''):'<div class="empty">No spending this month</div>';
+    $('topTgl').textContent=topN===5?'Show top 10':'Show top 5';$('topTgl').style.display=big.length>5?'':'none';$('top').innerHTML=big.length?big.slice(0,topN).map(function(p){return '<div class="item"><div class="av '+p.mode+'">'+esc(p.name.charAt(0).toUpperCase())+'</div><div class="t"><div class="n">'+esc(p.name)+'</div><div class="m">'+(p.cat?esc(p.cat)+' \u00b7 ':'')+new Date(p.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'})+'</div></div><div class="a">\u2212'+inr(p.amount)+'</div></div>';}).join(''):'<div class="empty">No spending this month</div>';
   }
   function renderSalary(){
     var last=null;
@@ -657,13 +657,13 @@ nav{z-index:10}nav .in{grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:en
     $('cats').innerHTML=keys.length?'<svg viewBox="0 0 140 140" width="140" height="140">'+svg+'<text x="70" y="66" text-anchor="middle" fill="#9aa1ad" font-size="10">Spent</text><text x="70" y="84" text-anchor="middle" fill="#f3f4f6" font-size="14" font-weight="700">'+inr(db)+'</text></svg><div class="leg">'+keys.map(function(k){return '<div><i style="background:'+(CC[k]||CC.Other)+'"></i>'+esc(k)+'<b>'+Math.round(cats[k]*100/db)+'%</b></div>';}).join('')+'</div>':'<div class="empty" style="width:100%">No spending this month</div>';
     var days=[],t=new Date(),mx=1;
     var dow=(t.getDay()+6)%7;for(var i=0;i<7;i++){
-      var d=new Date(t.getFullYear(),t.getMonth(),t.getDate()-dow+i),ds=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2),s=0;
+      var d=new Date(t.getFullYear(),t.getMonth(),t.getDate()-dow+i-wk*7),ds=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2),s=0;
       state.payments.forEach(function(p){if(!p.type&&p.date===ds)s+=p.amount;});
       days.push({l:d.toLocaleDateString('en-IN',{weekday:'short'}),s:s});if(s>mx)mx=s;
     }
-    $('days').innerHTML=days.map(function(d){return '<div class="bc"><span class="bv">'+(d.s?Math.round(d.s):'')+'</span><div class="bar" style="height:'+Math.round(d.s/mx*90)+'px"></div><span class="bl">'+d.l+'</span></div>';}).join('');
+    var ws=new Date(t.getFullYear(),t.getMonth(),t.getDate()-dow-wk*7),we=new Date(ws.getFullYear(),ws.getMonth(),ws.getDate()+6),fm=function(x){return x.toLocaleDateString('en-IN',{day:'numeric',month:'short'});};$('wkLbl').textContent=wk===0?'This week':wk===1?'Last week':fm(ws)+' – '+fm(we);$('wNext').disabled=wk===0;$('days').innerHTML=days.map(function(d){return '<div class="bc"><span class="bv">'+(d.s?Math.round(d.s):'')+'</span><div class="bar" style="height:'+Math.round(d.s/mx*90)+'px"></div><span class="bl">'+d.l+'</span></div>';}).join('');
   }
-  $('mPrev').onclick=function(){shiftMonth(-1)};$('mNext').onclick=function(){shiftMonth(1)};
+  $('wPrev').onclick=function(){wk++;renderHome();};$('wNext').onclick=function(){if(wk>0){wk--;renderHome();}};$('topTgl').onclick=function(){topN=topN===5?10:5;renderInsights();};$('mPrev').onclick=function(){shiftMonth(-1)};$('mNext').onclick=function(){shiftMonth(1)};
   $('fab').onclick=function(){$('npDlg').classList.add('on');};
   $('npDlg').onclick=function(e){if(e.target===this)this.classList.remove('on');};
   $('name').oninput=function(){var v=this.value;for(var i=0;i<GUESS.length;i++){if(GUESS[i][0].test(v)){$('cat').value=GUESS[i][1];return;}}};
