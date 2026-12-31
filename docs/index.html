@@ -158,7 +158,7 @@ nav{z-index:10}nav .in{grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:en
     <div class="panel">
       <label for="sSal">Salary balance, UPI (₹)</label>
       <input id="sSal" type="number" inputmode="decimal">
-      <h3 class="sec" style="margin-top:20px">Cards</h3><div id="cardsEd"></div>
+      <h3 class="sec" style="margin-top:20px">Cards</h3><div id="cardsEd"></div><div class="cedit"><label style="color:var(--ink);font-weight:600;margin-top:0">Connect two cards</label><div id="linkBox"></div></div>
       <button class="ghost" style="width:100%;margin-top:12px" id="addCard" type="button">+ Add card</button>
       <button class="primary" id="saveSet" type="button">Save settings</button>
     </div>
@@ -232,7 +232,7 @@ nav{z-index:10}nav .in{grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:en
     state.cards.forEach(function(c){if(c.balance>c.limit){c.balance=c.limit;save();}});
     $('vUpi').innerHTML=mask(inr(state.balances.upi));
     $('bUpi').classList.toggle('neg',state.balances.upi<0);
-    $('cardBoxes').innerHTML=state.cards.map(function(c,i){return '<div class="b card c'+(i%4)+(c.balance<0?' neg':'')+(openCard===c.id?' open':'')+'" data-cardbox="'+c.id+'">'+(c.img?'<img class="cbg" alt="" src="'+c.img+'">':'')+'<span class="cglass"></span>'+(c.img?'<img class="cimg" alt="" src="'+c.img+'">':'')+'<small class="cn2" style="display:block;padding:0 6px;text-shadow:0 1px 6px rgba(0,0,0,.4)">'+esc(c.name)+' balance'+dueTxt(c)+'</small><div class="amt">'+mask(inr(c.balance))+'</div><div class="cd"><button class="link" data-pay="'+c.id+'" type="button">Pay bill</button><div class="ubar"><i class="'+(c.limit>0&&c.balance/c.limit<0.2?'hi':'')+'" style="width:'+(c.limit>0?Math.max(0,Math.min(100,Math.round(c.balance/c.limit*100))):0)+'%"></i></div><small>Available '+mask(inr(Math.max(0,c.balance)))+' of '+inr(c.limit)+' · '+(c.limit>0?Math.max(0,Math.min(100,Math.round(c.balance/c.limit*100))):0)+'%</small></div></div>';}).join('');
+    $('cardBoxes').innerHTML=state.cards.map(function(c,i){var o=partner(c),av=avail(c),pct=c.limit>0?Math.max(0,Math.min(100,Math.round(av/c.limit*100))):0;return '<div class="b card c'+(i%4)+(av<0?' neg':'')+(openCard===c.id?' open':'')+'" data-cardbox="'+c.id+'">'+(c.img?'<img class="cbg" alt="" src="'+c.img+'">':'')+'<span class="cglass"></span>'+(c.img?'<img class="cimg" alt="" src="'+c.img+'">':'')+'<small class="cn2" style="display:block;padding:0 6px;text-shadow:0 1px 6px rgba(0,0,0,.4)">'+esc(c.name)+' balance'+(o?' \u00b7 shared with '+esc(o.name):'')+dueTxt(c)+'</small><div class="amt">'+mask(inr(av))+'</div><div class="cd"><button class="link" data-pay="'+c.id+'" type="button">Pay bill</button><div class="ubar"><i class="'+(c.limit>0&&av/c.limit<0.2?'hi':'')+'" style="width:'+pct+'%"></i></div><small>Available '+mask(inr(Math.max(0,av)))+' of '+inr(c.limit)+' · '+pct+'%'+(o?' \u00b7 spent on this card '+mask(inr(c.limit-c.balance)):'')+'</small></div></div>';}).join('');
     var cs=$('cardSel'),cv=cs.value;cs.innerHTML=state.cards.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('');if(cv)cs.value=cv;
     if(!cs.value&&state.cards.length)cs.value=state.cards[0].id;
     renderHome();renderInsights();
@@ -470,7 +470,7 @@ nav{z-index:10}nav .in{grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:en
     var dc=t.getAttribute&&t.getAttribute('data-delcard');
     if(dc){var cd=state.cards[+dc];
       if(state.payments.some(function(p){return p.mode==='card'&&(p.card||state.cards[0].id)===cd.id;})){toast('This card has payments. Delete them first.');return;}
-      ask('Remove '+cd.name+'?','Remove',function(){state.cards.splice(+dc,1);save();renderBal();renderCardsEd();});return;}
+      ask('Remove '+cd.name+'?','Remove',function(){var o=partner(cd);if(o)delete o.link;state.cards.splice(+dc,1);save();renderBal();renderCardsEd();});return;}
     var rm=t.getAttribute&&t.getAttribute('data-rmimg');
     if(rm){delete state.cards[+rm].img;save();renderBal();var rel=t.closest('.cedit');if(rel){rel.querySelector('.cprev').classList.add('hide');t.classList.add('hide');}return;}
     var ed=t.getAttribute&&t.getAttribute('data-edit');
@@ -613,18 +613,42 @@ nav{z-index:10}nav .in{grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:en
       c.balance=full?c.limit:Math.round((c.balance+a)*100)/100;openCard=null;closeSheet();save();renderBal();toast(full?'Bill paid':inr(a)+' paid, '+inr(Math.round((max-a)*100)/100)+' still due');
     };
   }
+  // Connected cards share one limit; each card's balance field tracks only its own spending.
+  function partner(c){return c.link?state.cards.filter(function(x){return x.id===c.link&&x.link===c.id;})[0]:null;}
+  function avail(c){var o=partner(c);return o?Math.round((c.balance-(o.limit-o.balance))*100)/100:c.balance;}
+  function renderLink(){
+    var free=state.cards.filter(function(c){return !partner(c);}),done={},h='';
+    state.cards.forEach(function(c){var o=partner(c);if(o&&!done[c.id]){done[o.id]=1;h+='<div class="rrow"><div><b>'+esc(c.name)+' + '+esc(o.name)+'</b><small>Shared limit '+inr(c.limit)+'</small></div><button class="link" data-unlink="'+attr(c.id)+'" type="button">Disconnect</button></div>';}});
+    if(free.length>1){var op=function(sel){return free.map(function(c,i){return '<option value="'+attr(c.id)+'"'+(i===sel?' selected':'')+'>'+esc(c.name)+'</option>';}).join('');};
+      h+='<label for="lA">First card</label><select id="lA">'+op(0)+'</select><label for="lB">Second card</label><select id="lB">'+op(1)+'</select><label for="lL">Shared limit (\u20b9)</label><input id="lL" type="number" inputmode="decimal" min="0" placeholder="e.g. 20000"><button class="ghost" style="width:100%;margin-top:12px" id="linkBtn" type="button">Connect cards</button>';}
+    else if(!h)h='<p class="total" style="margin:0">Add a second card to connect two cards.</p>';
+    $('linkBox').innerHTML=h;
+  }
+  function linkClick(e){
+    var t=e.target,un=t.getAttribute&&t.getAttribute('data-unlink');
+    if(un){var c=cardById(un),o=partner(c);delete c.link;if(o)delete o.link;save();renderBal();renderCardsEd();toast('Disconnected. Set each card\u2019s limit, then Save.');return;}
+    if(t.id!=='linkBtn')return;
+    var a=cardById($('lA').value),b=cardById($('lB').value),l=parseFloat($('lL').value);
+    if(a.id===b.id){toast('Choose two different cards');return;}
+    if(!(l>0)){toast('Enter the shared limit');return;}
+    [a,b].forEach(function(c){var used=c.limit-c.balance;c.limit=l;c.balance=Math.round((l-used)*100)/100;});
+    a.link=b.id;b.link=a.id;save();renderBal();renderCardsEd();toast('Cards connected');
+  }
   function renderCardsEd(){
-    $('cardsEd').innerHTML=state.cards.map(function(c,i){return '<div class="cedit" data-i="'+i+'"><label>Card name</label><input class="cn" maxlength="30" value="'+attr(c.name)+'"><label>Bill due day of month (optional)</label><input class="cdue" type="number" inputmode="numeric" min="1" max="31" placeholder="e.g. 5" value="'+(c.due||'')+'"><div class="two"><div><label>Balance (\u20b9)</label><input class="cb" type="number" inputmode="decimal" value="'+c.balance+'"></div><div><label>Limit (\u20b9)</label><input class="cl" type="number" inputmode="decimal" value="'+c.limit+'"></div></div>'+picBlock(c,i)+(state.cards.length>1?'<button class="link del" data-delcard="'+i+'" type="button">Remove card</button>':'')+'</div>';}).join('');
+    $('cardsEd').innerHTML=state.cards.map(function(c,i){return '<div class="cedit" data-i="'+i+'"><label>Card name</label><input class="cn" maxlength="30" value="'+attr(c.name)+'"><label>Bill due day of month (optional)</label><input class="cdue" type="number" inputmode="numeric" min="1" max="31" placeholder="e.g. 5" value="'+(c.due||'')+'"><div class="two"><div><label>'+(partner(c)?'Spent on this card':'Balance')+' (\u20b9)</label><input class="cb" type="number" inputmode="decimal" value="'+(partner(c)?Math.round((c.limit-c.balance)*100)/100:c.balance)+'"></div><div><label>'+(partner(c)?'Shared limit':'Limit')+' (\u20b9)</label><input class="cl" type="number" inputmode="decimal" value="'+c.limit+'"></div></div>'+picBlock(c,i)+(state.cards.length>1?'<button class="link del" data-delcard="'+i+'" type="button">Remove card</button>':'')+'</div>';}).join('');
+    renderLink();
   }
   function readCards(){
     var out=[],msg='';
     Array.prototype.forEach.call(document.querySelectorAll('#cardsEd .cedit'),function(el){
       var i=+el.getAttribute('data-i'),n=el.querySelector('.cn').value.trim(),b=parseFloat(el.querySelector('.cb').value),l=parseFloat(el.querySelector('.cl').value);
+      var lk=partner(state.cards[i]);if(lk){if(b<0){msg=msg||'Spent amount can\u2019t be negative';return;}b=Math.round((l-b)*100)/100;}
       if(!n||isNaN(b)||isNaN(l)||l<0){msg=msg||'Enter a name and valid amounts';return;}
       if(b>l){msg=msg||'Balance can\u2019t be above the limit ('+n+')';return;}
-      var dv=parseInt(el.querySelector('.cdue').value,10);var o={id:state.cards[i].id,name:n,limit:l,balance:b,due:(dv>=1&&dv<=31)?dv:0};if(state.cards[i].img)o.img=state.cards[i].img;out.push(o);
+      var dv=parseInt(el.querySelector('.cdue').value,10);var o={id:state.cards[i].id,name:n,limit:l,balance:b,due:(dv>=1&&dv<=31)?dv:0};if(state.cards[i].img)o.img=state.cards[i].img;if(lk)o.link=lk.id;out.push(o);
     });
     if(msg){toast(msg);return null;}
+    var seen={};out.forEach(function(a){var b=out.filter(function(x){return x.id===a.link;})[0];if(!b||seen[a.id])return;seen[b.id]=1;var l=a.limit!==cardById(a.id).limit?a.limit:b.limit;[a,b].forEach(function(c){var used=c.limit-c.balance;c.limit=l;c.balance=Math.round((l-used)*100)/100;});});
     return out;
   }
   $('saveSet').onclick=function(){
@@ -633,6 +657,7 @@ nav{z-index:10}nav .in{grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:en
     var cs=readCards();if(!cs)return;
     state.balances.upi=a;state.cards=cs;save();renderBal();renderCardsEd();toast('Settings saved');try{localStorage.removeItem('pm_remind');}catch(e){}setTimeout(remind,400);
   };
+  $('linkBox').onclick=linkClick;
   $('addCard').onclick=function(){
     var cs=readCards();if(!cs)return;
     state.cards=cs;state.cards.push({id:'c'+Date.now(),name:'Card '+(cs.length+1),limit:10000,balance:10000});
