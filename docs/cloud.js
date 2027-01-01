@@ -36,13 +36,13 @@ if (!configured) {
 
   async function push(s, u) {
     s.uid = u.uid; if (!s.updatedAt) s.updatedAt = Date.now(); PM.persist();
-    const data = JSON.parse(JSON.stringify({ balances: s.balances, cards: s.cards, budgets: s.budgets, recurring: s.recurring, transfers: s.transfers, payments: s.payments, updatedAt: s.updatedAt }));
+    const data = JSON.parse(JSON.stringify({ balances: s.balances, cards: s.cards, accounts: s.accounts, budgets: s.budgets, recurring: s.recurring, transfers: s.transfers, payments: s.payments, updatedAt: s.updatedAt }));
     await setDoc(doc(db, 'users', u.uid), data);
   }
   function apply(cloud, u) {
     // Data saved by the older version has no budgets or recurring: keep this device's.
     const l = PM.get(), mine = !l.uid || l.uid === u.uid ? l : {};
-    PM.apply({ budgets: cloud.budgets || mine.budgets, recurring: cloud.recurring || mine.recurring, transfers: cloud.transfers || mine.transfers, balances: cloud.balances, cards: cloud.cards, limit: cloud.limit, payments: cloud.payments || [], updatedAt: cloud.updatedAt || 0, uid: u.uid });
+    PM.apply({ budgets: cloud.budgets || mine.budgets, recurring: cloud.recurring || mine.recurring, transfers: cloud.transfers || mine.transfers, balances: cloud.balances, cards: cloud.cards, accounts: cloud.accounts || (mine.accounts && mine.accounts.length > 1 ? mine.accounts : undefined), limit: cloud.limit, payments: cloud.payments || [], updatedAt: cloud.updatedAt || 0, uid: u.uid });
   }
   function conflict(local, cloud, u) {
     prompting = true;
